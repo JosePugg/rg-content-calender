@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RG Content Calendar</title>
+<style>
+  :root{
+    --push:#16a34a; --soft:#d97706; --skip:#9ca3af;
+    --bg:#f7f8fa; --line:#e3e6ea; --ink:#1f2937; --muted:#6b7280;
+    --today:#2563eb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header.app{display:flex;align-items:center;gap:16px;padding:16px 22px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+  header.app h1{font-size:18px;margin:0;font-weight:650}
+  .sub{color:var(--muted);font-size:12.5px}
+  .nav{display:flex;align-items:center;gap:6px;margin-left:auto}
+  .nav button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+  .nav button:hover{background:#f0f2f5}
+  .nav .month{font-size:16px;font-weight:600;min-width:170px;text-align:center}
+  .legend{display:flex;gap:14px;align-items:center;padding:10px 22px;background:#fff;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .legend .item{display:flex;align-items:center;gap:6px}
+  .swatch{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .cal{padding:14px 22px 40px}
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);gap:0;border:1px solid var(--line);border-bottom:none;border-radius:10px 10px 0 0;overflow:hidden;background:#fff}
+  .dow div{padding:8px 10px;font-size:12px;font-weight:600;color:var(--muted);text-align:left;border-right:1px solid var(--line)}
+  .dow div:last-child{border-right:none}
+  .grid{border:1px solid var(--line);border-radius:0 0 10px 10px;overflow:hidden;background:#fff}
+  .week{position:relative;border-bottom:1px solid var(--line)}
+  .week:last-child{border-bottom:none}
+  .days{display:grid;grid-template-columns:repeat(7,1fr)}
+  .day{min-height:118px;border-right:1px solid var(--line);padding:6px 8px}
+  .day:last-child{border-right:none}
+  .day.out{background:#fafbfc}
+  .daynum{font-size:12.5px;color:var(--muted);font-weight:500}
+  .day.out .daynum{color:#c2c7cf}
+  .day.today .daynum{background:var(--today);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-weight:650}
+  .events{position:absolute;left:0;right:0;top:30px;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:24px;row-gap:4px;padding:0 3px;pointer-events:none}
+  .ev{pointer-events:auto;margin:0 2px;height:21px;border-radius:5px;color:#fff;font-size:11.5px;line-height:21px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+  .ev:hover{filter:brightness(1.06);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .ev.push{background:var(--push)} .ev.soft{background:var(--soft)} .ev.skip{background:var(--skip)}
+  .ev.archived{opacity:.45}
+  .ev .cont{font-weight:300;opacity:.85;font-size:10px}
+  .ev.start::before{content:"";}
+  .ev:not(.start){border-top-left-radius:0;border-bottom-left-radius:0;margin-left:0}
+  .ev:not(.end){border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}
+  .badge{font-size:9.5px;background:rgba(255,255,255,.25);border-radius:3px;padding:0 4px;font-weight:600}
+  #tip{position:fixed;z-index:50;max-width:280px;background:#111827;color:#fff;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.5;box-shadow:0 8px 30px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .08s;display:none}
+  #tip h4{margin:0 0 6px;font-size:13.5px}
+  #tip .row{color:#cbd5e1}
+  #tip .row b{color:#fff;font-weight:600}
+  #tip .pill{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;font-weight:600;margin-top:6px}
+  #tip .open{margin-top:8px;color:#93c5fd;font-size:11.5px}
+  .unsched{padding:0 22px 50px}
+  .unsched h3{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 10px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px dashed var(--line);background:#fff;border-radius:8px;padding:7px 11px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .chip:hover{border-color:var(--muted)}
+  .chip small{color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="app">
+  <div>
+    <h1>RG Content Calendar</h1>
+    <div class="sub">Live snapshot from rgdist · generated 2026-06-04 · click any campaign to open it in the portal</div>
+  </div>
+  <div class="nav">
+    <button id="prev">‹</button>
+    <div class="month" id="monthLabel"></div>
+    <button id="next">›</button>
+    <button id="today">Hoy</button>
+  </div>
+</header>
+<div class="legend">
+  <div class="item"><span class="swatch" style="background:var(--push)"></span> PUSH</div>
+  <div class="item"><span class="swatch" style="background:var(--soft)"></span> SOFT</div>
+  <div class="item"><span class="swatch" style="background:var(--skip)"></span> SKIP</div>
+  <div class="item" style="margin-left:10px"><span class="badge" style="background:#e5e7eb;color:#374151">R</span> retail · <span class="badge" style="background:#e5e7eb;color:#374151">M</span> mayorista · <span class="badge" style="background:#e5e7eb;color:#374151">x%</span> descuento</div>
+</div>
+<div class="cal">
+  <div class="dow"><div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div></div>
+  <div class="grid" id="grid"></div>
+</div>
+<div class="unsched">
+  <h3>Borradores sin fechas (asignar fechas para que aparezcan en el calendario)</h3>
+  <div class="chips" id="unsched"></div>
+</div>
+<div id="tip"></div>
+
+<script>
+const PORTAL = "https://portal.rgdist.net/app/marketing/campaigns/";
+const TODAY = "2026-06-04";
+
+// audience tag: retail=R, mayorista=M, multi=R/M, internal=int
+function audTag(a){return a==="retail"?"R":a==="mayorista"?"M":a==="multi"?"R/M":a==="internal"?"int":a;}
+
+const CAMPAIGNS = [
+ {id:1,t:"Promo Guantes Alpinestars",a:"multi",mk:"CO",pct:15,rec:"PUSH",st:"published",s:"2026-05-07",e:"2026-06-04",n:37},
+ {id:3,t:"Protecciones Alpinestars seleccionadas",a:"multi",mk:"CO",pct:5,rec:"PUSH",st:"draft",s:"2026-05-12",e:"2026-05-21",n:28},
+ {id:5,t:"Alpinestars Jacket Event",a:"multi",mk:"CO",pct:20,rec:"PUSH",st:"draft",s:"2026-05-22",e:"2026-06-04",n:81},
+ {id:7,t:"ICON Hooligan Glove 8+2",a:"multi",mk:"MX",pct:12,rec:"PUSH",st:"draft",s:"2026-05-30",e:"2026-05-30",n:111},
+ {id:9,t:"Visores ICON 15% OFF (feria)",a:"retail",mk:"MX",pct:15,rec:"PUSH",st:"draft",s:"2026-05-14",e:"2026-05-30",n:116},
+ {id:11,t:"THOR Youth Gear Program",a:"multi",mk:"MX",pct:15,rec:"PUSH",st:"draft",s:"2026-06-29",e:"2026-06-29",n:28},
+ {id:13,t:"Arai 30% Off Select Helmets",a:"multi",mk:"MX",pct:20,rec:"PUSH",st:"draft",s:"2026-06-29",e:"2026-06-29",n:5},
+ {id:15,t:"Botas juveniles Moose Racing",a:"retail",mk:"MX",pct:20,rec:"PUSH",st:"draft",s:"2026-05-13",e:"2026-05-28",n:14},
+ {id:17,t:"Alpinestars Select Protection (retail)",a:"retail",mk:"CO",pct:5,rec:"SKIP",st:"draft",s:"2026-05-12",e:"2026-05-21",n:32},
+ {id:18,t:"Alpinestars Select Protection (mayorista)",a:"mayorista",mk:"LATAM",pct:7,rec:"SKIP",st:"draft",s:"2026-05-12",e:"2026-05-20",n:32},
+ {id:20,t:"Moose Offroad Youth Boots — Mayoristas",a:"mayorista",mk:"MX",pct:30,rec:"PUSH",st:"draft",s:"2026-05-13",e:"2026-05-27",n:14},
+ {id:22,t:"ICON May Shield Program (Mayoristas)",a:"mayorista",mk:"LATAM",pct:16.7,rec:"PUSH",st:"archived",s:"2026-05-14",e:"2026-05-29",n:0},
+ {id:23,t:"Día del Padre 2026 — Colombia",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2026-06-08",e:"2026-06-21",n:0},
+ {id:24,t:"100% Goggles/Gloves — Memorial Day",a:"retail",mk:"CO",pct:20,rec:"PUSH",st:"draft",s:"2026-05-19",e:"2026-05-31",n:0},
+ {id:25,t:"100% Memorial Day — Mayoristas",a:"mayorista",mk:"LATAM",pct:20,rec:"SOFT",st:"draft",s:"2026-05-19",e:"2026-05-30",n:0},
+ {id:26,t:"RST — contenido Isle of Man TT",a:"retail",mk:"CO",pct:null,rec:"SOFT",st:"draft",s:"2026-05-19",e:"2026-06-02",n:0},
+ {id:27,t:"Milwaukee / Shaf — intake proveedor",a:"internal",mk:"US",pct:null,rec:"SOFT",st:"archived",s:"2026-05-18",e:"2026-06-18",n:0},
+ {id:28,t:"Lanzamiento Ruroc Atlas 4.0",a:"retail",mk:"CO",pct:10,rec:"PUSH",st:"approved",s:"2026-05-22",e:"2026-06-09",n:0},
+ {id:30,t:"Forma — $25 off additional pair",a:"retail",mk:"MX",pct:null,rec:"PUSH",st:"draft",s:"2026-05-24",e:"2026-12-31",n:1,ongoing:true},
+ {id:32,t:"Amor y Amistad 2026 — Colombia",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2026-09-07",e:"2026-09-19",n:0},
+ {id:33,t:"Halloween 2026 — Colombia",a:"retail",mk:"CO",pct:null,rec:"SOFT",st:"draft",s:"2026-10-17",e:"2026-10-31",n:0},
+ {id:34,t:"Black Friday + Cyber 2026",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2026-11-16",e:"2026-11-30",n:0},
+ {id:35,t:"Navidad 2026 — Colombia",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2026-12-01",e:"2026-12-24",n:0},
+ {id:46,t:"RUROC Back in Stock — Mayoristas",a:"mayorista",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2026-06-01",e:"2026-12-31",n:25,ongoing:true},
+ {id:47,t:"ICON Botas & Cascos — Best-sellers",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2026-06-05",e:"2026-06-21",n:0},
+ {id:49,t:"HJC Helmets Ongoing Prospecting",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"published",s:"2026-06-03",e:"2026-12-31",n:0,ongoing:true},
+ {id:36,t:"Día de la Mujer 2027",a:"retail",mk:"CO",pct:null,rec:"SOFT",st:"draft",s:"2027-02-24",e:"2027-03-08",n:0},
+ {id:37,t:"Día del Hombre 2027",a:"retail",mk:"CO",pct:null,rec:"SOFT",st:"draft",s:"2027-03-08",e:"2027-03-19",n:0},
+ {id:38,t:"Día del Niño 2027",a:"retail",mk:"CO",pct:null,rec:"SOFT",st:"draft",s:"2027-04-12",e:"2027-04-24",n:0},
+ {id:39,t:"Día de la Madre 2027",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2027-04-26",e:"2027-05-09",n:0},
+ {id:40,t:"Día del Padre 2027",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2027-06-07",e:"2027-06-20",n:0},
+ {id:41,t:"Amor y Amistad 2027",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2027-09-06",e:"2027-09-18",n:0},
+ {id:42,t:"Halloween 2027",a:"retail",mk:"CO",pct:null,rec:"SOFT",st:"draft",s:"2027-10-18",e:"2027-10-31",n:0},
+ {id:43,t:"Black Friday + Cyber 2027",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2027-11-15",e:"2027-11-29",n:0},
+ {id:44,t:"Navidad 2027",a:"retail",mk:"CO",pct:null,rec:"PUSH",st:"draft",s:"2027-12-01",e:"2027-12-24",n:0},
+];
+const UNSCHEDULED = [
+ {id:48,t:"RUROC Back in Stock Colombia",a:"retail",mk:"CO"},
+ {id:31,t:"Raleri USA Launch",a:"retail",mk:"US"},
+ {id:29,t:"AGV",a:"retail",mk:"CO"},
+];
+
+const MONTHS=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function parse(d){const[y,m,da]=d.split("-").map(Number);return new Date(y,m-1,da);}
+function ymd(dt){return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");}
+function addDays(dt,n){const x=new Date(dt);x.setDate(x.getDate()+n);return x;}
+function sameDay(a,b){return ymd(a)===ymd(b);}
+
+let view = new Date(2026,5,1); // June 2026
+
+function buildWeeks(year,month){
+  const first=new Date(year,month,1);
+  const start=addDays(first,-first.getDay()); // back to Sunday
+  const weeks=[];
+  let cur=start;
+  for(let w=0;w<6;w++){
+    const days=[];
+    for(let d=0;d<7;d++){days.push(new Date(cur));cur=addDays(cur,1);}
+    weeks.push(days);
+    if(cur.getMonth()!==month && cur.getDate()>7) break; // stop after month covered
+  }
+  return weeks;
+}
+
+function render(){
+  const y=view.getFullYear(), m=view.getMonth();
+  document.getElementById("monthLabel").textContent=MONTHS[m]+" "+y;
+  const grid=document.getElementById("grid"); grid.innerHTML="";
+  const weeks=buildWeeks(y,m);
+  weeks.forEach(days=>{
+    const wkStart=days[0], wkEnd=days[6];
+    const week=document.createElement("div");week.className="week";
+    const dayRow=document.createElement("div");dayRow.className="days";
+    days.forEach(dt=>{
+      const cell=document.createElement("div");
+      cell.className="day"+(dt.getMonth()!==m?" out":"")+(sameDay(dt,parse(TODAY))?" today":"");
+      cell.innerHTML='<div class="daynum">'+dt.getDate()+'</div>';
+      dayRow.appendChild(cell);
+    });
+    week.appendChild(dayRow);
+
+    // events overlapping this week
+    const evs=CAMPAIGNS.filter(c=>parse(c.s)<=wkEnd && parse(c.e)>=wkStart)
+      .map(c=>({c,cs:Math.max(0,Math.round((parse(c.s)-wkStart)/86400000),0),
+                  ce:Math.min(6,Math.round((parse(c.e)-wkStart)/86400000))}))
+      .sort((a,b)=> a.cs-b.cs || (b.ce-b.cs)-(a.ce-a.cs));
+    // greedy lane assignment
+    const lanes=[];
+    evs.forEach(o=>{
+      let lane=0;
+      while(lanes[lane]!==undefined && lanes[lane]>=o.cs) lane++;
+      o.lane=lane; lanes[lane]=o.ce;
+    });
+    const layer=document.createElement("div");layer.className="events";
+    const maxLane=evs.reduce((mx,o)=>Math.max(mx,o.lane),-1);
+    layer.style.minHeight=((maxLane+1)*28)+"px";
+    evs.forEach(o=>{
+      const c=o.c;
+      const isStart=parse(c.s)>=wkStart, isEnd=parse(c.e)<=wkEnd;
+      const el=document.createElement("div");
+      el.className="ev "+c.rec.toLowerCase()+(c.st==="archived"?" archived":"")+(isStart?" start":"")+(isEnd?" end":"");
+      el.style.gridColumn=(o.cs+1)+" / "+(o.ce+2);
+      el.style.gridRow=(o.lane+1);
+      let label=c.t;
+      const pctTag=c.pct!=null?'<span class="badge">'+c.pct+'%</span>':'';
+      el.innerHTML='<span class="badge">'+audTag(c.a)+'</span>'+
+        '<span style="overflow:hidden;text-overflow:ellipsis">'+label+'</span>'+pctTag+
+        (c.ongoing&&isEnd?'<span class="cont">→</span>':'');
+      el.addEventListener("mousemove",e=>showTip(e,c));
+      el.addEventListener("mouseleave",hideTip);
+      el.addEventListener("click",()=>window.open(PORTAL+c.id,"_blank"));
+      layer.appendChild(el);
+    });
+    // push day min-height if many lanes
+    if(maxLane>=3){dayRow.querySelectorAll(".day").forEach(d=>d.style.minHeight=(40+(maxLane+1)*28)+"px");}
+    week.appendChild(layer);
+    grid.appendChild(week);
+  });
+}
+
+const tip=document.getElementById("tip");
+function showTip(e,c){
+  const recColor=c.rec==="PUSH"?"#16a34a":c.rec==="SOFT"?"#d97706":"#9ca3af";
+  const audLabel={retail:"Retail",mayorista:"Mayorista",multi:"Retail + Mayorista",internal:"Interno"}[c.a]||c.a;
+  tip.innerHTML='<h4>'+c.t+(c.st==="archived"?' <span style="color:#9ca3af;font-weight:400">(archivado)</span>':'')+'</h4>'+
+    '<div class="row"><b>'+c.s+'</b> → <b>'+c.e+(c.ongoing?' (en curso)':'')+'</b></div>'+
+    '<div class="row">'+audLabel+' · '+c.mk+(c.pct!=null?' · <b>'+c.pct+'% OFF</b>':'')+'</div>'+
+    (c.n?'<div class="row">'+c.n+' productos</div>':'')+
+    '<div class="row" style="margin-top:4px">Estado: '+c.st+'</div>'+
+    '<span class="pill" style="background:'+recColor+'">'+c.rec+'</span>'+
+    '<div class="open">Clic para abrir #'+c.id+' en el portal ↗</div>';
+  tip.style.display="block";tip.style.opacity="1";
+  let x=e.clientX+14, yy=e.clientY+14;
+  if(x+290>window.innerWidth) x=e.clientX-290;
+  if(yy+160>window.innerHeight) yy=e.clientY-160;
+  tip.style.left=x+"px";tip.style.top=yy+"px";
+}
+function hideTip(){tip.style.opacity="0";tip.style.display="none";}
+
+function renderUnscheduled(){
+  const box=document.getElementById("unsched");box.innerHTML="";
+  UNSCHEDULED.forEach(c=>{
+    const el=document.createElement("div");el.className="chip";
+    el.innerHTML=c.t+' <small>· #'+c.id+' · '+audTag(c.a)+' · '+c.mk+'</small>';
+    el.addEventListener("click",()=>window.open(PORTAL+c.id,"_blank"));
+    box.appendChild(el);
+  });
+}
+
+document.getElementById("prev").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render();};
+document.getElementById("next").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render();};
+document.getElementById("today").onclick=()=>{view=new Date(2026,5,1);render();};
+render();renderUnscheduled();
+</script>
+</body>
+</html>
